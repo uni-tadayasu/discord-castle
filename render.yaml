@@ -6,7 +6,7 @@ services:
     numInstances: 1
     buildCommand: pip install -r requirements.txt
     startCommand: python -m bakufu
-    autoDeployTrigger: off
+    autoDeployTrigger: "off"
     disk:
       name: bakufu-data
       mountPath: /var/data
