@@ -62,14 +62,14 @@ def _text(value, limit, label):
 def _player(conn, user_id):
     player = conn.execute("SELECT han FROM players WHERE user_id = ?", (user_id,)).fetchone()
     if player is None:
-        raise GameError("先に /藩 所属 で藩に参加してください。")
+        raise GameError("先に「藩」→「所属」で藩に参加してください。")
     return player
 
 
 def _petition(conn, petition_id):
     petition = conn.execute("SELECT * FROM council_petitions WHERE id = ?", (petition_id,)).fetchone()
     if petition is None:
-        raise GameError("その番号の議案がありません。/評定 一覧 で番号を確認してください。")
+        raise GameError("その番号の議案がありません。「評定」→「一覧」で番号を確認してください。")
     return petition
 
 
@@ -155,7 +155,7 @@ def detail(db, petition_id):
             WHERE p.id = ? GROUP BY p.id
         """, (petition_id,)).fetchone()
         if petition is None:
-            raise GameError("その番号の議案がありません。/評定 一覧 で番号を確認してください。")
+            raise GameError("その番号の議案がありません。「評定」→「一覧」で番号を確認してください。")
         return petition
 
 

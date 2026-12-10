@@ -63,7 +63,7 @@ class RoleService:
 
     def _guild(self, guild):
         if guild is None or (self.guild_id is not None and guild.id != self.guild_id):
-            raise GameError("このコマンドはDiscord幕府で使用してください。")
+            raise GameError("この操作はDiscord幕府で行ってください。")
 
     def _owner(self, guild, actor_id):
         self._guild(guild)
@@ -86,7 +86,7 @@ class RoleService:
         if title == SHOGUN:
             raise GameError("征夷大将軍はサーバー所有者の継承に合わせて自動で交代します。")
         if title not in CATEGORY_OF:
-            raise GameError("「役職」の入力候補から正式な役職名を選んでください。")
+            raise GameError("「役職」の一覧から正式な役職名を選んでください。")
         return CATEGORY_OF[title]
 
     async def appoint(self, guild, actor_id, target, title):
@@ -198,8 +198,19 @@ class RoleService:
     async def retry(self, guild, limit=20):
         self._guild(guild)
         with self.db.read() as conn:
+            role_ids = conn.execute("SELECT role_id FROM official_roles").fetchall()
             rows = conn.execute("""SELECT user_id FROM official_role_queue
                                 ORDER BY attempted_at,user_id LIMIT ?""", (limit,)).fetchall()
+        # A vacant office or han still has a Discord role even with no members queued.
+        for (role_id,) in role_ids:
+            role = guild.get_role(role_id)
+            if role is None or (role.hoist and role.mentionable):
+                continue
+            try:
+                self._editable(guild, role)
+                await role.edit(hoist=True, mentionable=True, reason="Discord幕府・公式ロールの表示とメンション設定")
+            except (GameError, discord.HTTPException) as error:
+                log.warning("公式ロール設定の再試行待ち role=%s: %s", role_id, error)
         for row in rows:
             async with self.lock:
                 await self._attempt(guild, row[0])
@@ -235,7 +246,7 @@ class RoleService:
                     raise
                 self._departed(user_id)
                 return
-            raise GameError("このプレイヤーは在籍中です。役職ごとに /解任 を使用してください。")
+            raise GameError("このプレイヤーは在籍中です。「解任」で役職を選んでください。")
 
     async def _apply(self, guild, user_id):
         """Re-read desired state and Discord membership for each attempt."""
@@ -280,7 +291,7 @@ class RoleService:
             if role is None:
                 self._editable(guild)
                 role = await guild.create_role(name=label, permissions=discord.Permissions.none(),
-                                               mentionable=False, reason="Discord幕府・公式ロールの新設")
+                                               hoist=True, mentionable=True, reason="Discord幕府・公式ロールの新設")
                 with self.db.transaction() as conn:
                     conn.execute("""INSERT INTO official_roles(role_key,role_id) VALUES(?,?)
                                  ON CONFLICT(role_key) DO UPDATE SET role_id=excluded.role_id""",

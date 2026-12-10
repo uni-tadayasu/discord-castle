@@ -19,12 +19,18 @@ class FakeRole:
         self.position = position
         self.permissions = discord.Permissions.none()
         self.managed = False
+        self.hoist = False
+        self.mentionable = False
 
     def __lt__(self, other):
         return (self.position, self.id) < (other.position, other.id)
 
     def is_default(self):
         return self.position == 0
+
+    async def edit(self, *, hoist, mentionable, reason):
+        self.hoist = hoist
+        self.mentionable = mentionable
 
 
 class FakeMember:
@@ -73,9 +79,11 @@ class FakeGuild:
     async def fetch_roles(self):
         return list(self.roles)
 
-    async def create_role(self, *, name, permissions, **kwargs):
+    async def create_role(self, *, name, permissions, hoist=False, mentionable=False, **kwargs):
         role = FakeRole(2000 + len(self.roles), name)
         role.permissions = permissions
+        role.hoist = hoist
+        role.mentionable = mentionable
         self.roles.append(role)
         return role
 
@@ -130,6 +138,49 @@ class GovernanceTests(IsolatedAsyncioTestCase):
         await self.service.dismiss(self.guild, self.owner.id, self.first, "老中")
         self.assertIn(existing, self.first.roles)
         self.assertNotIn(managed[0], self.first.roles)
+
+    async def test_new_shogun_title_and_han_roles_are_hoisted_and_mentionable(self):
+        await self.service.reconcile_owner(self.guild)
+        await self.service.appoint(self.guild, self.owner.id, self.first, "老中")
+        created = [r for r in self.guild.roles if r != self.guild.default_role]
+        self.assertEqual({r.name for r in created}, {SHOGUN, "老中", "水戸藩", "尾張藩"})
+        self.assertTrue(all(r.hoist and r.mentionable for r in created))
+
+    async def test_idle_retry_repairs_registered_roles_including_vacant_offices(self):
+        await self.service.appoint(self.guild, self.owner.id, self.first, "老中")
+        await self.service.dismiss(self.guild, self.owner.id, self.first, "老中")
+        vacant = next(r for r in self.guild.roles if r.name == "老中")
+        held = next(r for r in self.first.roles if r.name == "尾張藩")
+        unrelated = await self.guild.create_role(name=vacant.name, permissions=discord.Permissions.none())
+        vacant.hoist = False
+        held.mentionable = False
+        restarted = RoleService(self.db, guild_id=self.guild.id)
+        with patch.object(vacant, "edit", wraps=vacant.edit) as vacant_edit, \
+             patch.object(held, "edit", wraps=held.edit) as held_edit, \
+             patch.object(self.guild, "fetch_member") as fetch_member:
+            await restarted.retry(self.guild)
+            await restarted.retry(self.guild)
+        for role in (vacant, held):
+            self.assertTrue(role.hoist and role.mentionable)
+        vacant_edit.assert_awaited_once()
+        held_edit.assert_awaited_once()
+        fetch_member.assert_not_awaited()
+        self.assertFalse(unrelated.hoist)
+        self.assertFalse(unrelated.mentionable)
+
+    async def test_failed_role_settings_retry_leaves_other_roles_updatable(self):
+        await self.service.appoint(self.guild, self.owner.id, self.first, "老中")
+        elder = next(r for r in self.first.roles if r.name == "老中")
+        han = next(r for r in self.first.roles if r.name == "尾張藩")
+        elder.mentionable = False
+        han.hoist = False
+        outage = discord.HTTPException(SimpleNamespace(status=503, reason="Unavailable"), "simulated outage")
+        with patch.object(elder, "edit", side_effect=outage), self.assertLogs("bakufu.roles", level="WARNING"):
+            await self.service.retry(self.guild)
+        self.assertFalse(elder.mentionable)
+        self.assertTrue(han.hoist)
+        await self.service.retry(self.guild)
+        self.assertTrue(elder.mentionable)
 
     async def test_changed_role_permissions_block_new_grants_until_repaired(self):
         await self.service.appoint(self.guild, self.owner.id, self.first, "老中")

@@ -10,7 +10,7 @@ GitHubに置いたプログラムを、電源とネットワークが常時使�
 4. Default Install Settings の Guild Install に `applications.commands` と `bot` を追加します。Bot Permissions で **View Channels**（チャンネルを見る）、**Send Messages**（メッセージを送信）、**Embed Links**（埋め込みリンク）、**Manage Roles**（ロールの管理）を選び、変更を保存します。Administrator はオフで運用できます。
 5. Install Link のURLをコピーし、サーバー所有者のアカウントで開きます。「サーバーに追加」で **Discord幕府** を選び、権限を確認して追加します。
 6. Discordの「ユーザー設定」→「詳細設定」で「開発者モード」を有効にします。左のサーバー一覧で **Discord幕府** を右クリックし、「サーバーIDをコピー」を選びます。これが `DISCORD_GUILD_ID` の数字です。
-7. 使用するチャンネルで、参加者に「アプリコマンドを使う」を許可します。Botが作成するゲーム用ロールは、サーバー設定の「ロール」で **bakufu bot** の管理ロールより下に配置します。Botは自分の最上位ロールより下にあるロールを付与できます。
+7. 使用するチャンネルで、参加者に「アプリコマンドを使う」を許可します。Botが作成するゲーム用ロールは、サーバー設定の「ロール」で **bakufu bot** の管理ロールより下に配置します。Botは自分の最上位ロールより下にあるロールを付与できます。Botが作るゲーム用ロールは権限をすべてオフにし、メンバー一覧でのグループ表示と全員からのメンションを有効にします。台帳に記録済みのゲーム用ロールにも、この2項目を同期します。
 
 [Discord公式のアプリ作成・招待手順](https://docs.discord.com/developers/quick-start/getting-started) · [サーバーIDの取得](https://support.discord.com/hc/en-us/articles/206346498-Where-can-I-find-my-User-Server-Message-ID) · [ロールの位置と権限](https://docs.discord.com/developers/topics/permissions#permission-hierarchy)
 
@@ -37,7 +37,7 @@ docker compose ps
 docker compose logs --tail 50 bakufu
 ```
 
-Discord幕府で `/藩 一覧` が候補に出て、実行すると全国の藩を表示すれば接続完了です。続いて `/藩 所属` で自分の藩を選び、プロフィールのロールと `/藩 藩籍` の表示を確認できます。サーバー所有者が将軍になり、所有権を移すと、将軍の任免権も新しい所有者に移ります。
+Discord幕府で `/b` を実行し、自分だけに見える大手門で「藩」→「藩一覧」→「省略して進む」を選びます。全国の藩帳が開けば接続完了です。「藩」の画面に戻って「所属」で仕官し、プロフィールのロールと「藩籍」の表示を確認できます。サーバー所有者が将軍になり、所有権を移すと、将軍の任免権も新しい所有者に移ります。
 
 SSHを終了してもコンテナは稼働します。VPSの電源が入った状態が前提です。Dockerが起動時に立ち上がり、稼働中だったBotは `restart: unless-stopped` で再起動します。運営者が `docker compose stop` で停止した場合の再開は `docker compose up -d` です。BotはDiscord Gatewayへ外向きに接続するため、Web公開用のポート開放やドメイン取得は不要です。[再起動ポリシー](https://docs.docker.com/engine/containers/start-containers-automatically/) · [Dockerの自動起動](https://docs.docker.com/engine/install/linux-postinstall/)
 
@@ -77,7 +77,7 @@ docker compose run --rm --no-deps -T bakufu python -m bakufu.backup restore < "$
     docker compose up -d
 ```
 
-復元後は `/藩 藩籍` と `/内政 城下` で表示を確認します。Discord側のロールと保存時点の任官に差がある場合は、将軍が `/役職同期` で該当する藩士の表示を揃えます。スナップショット作成後にDiscord上で新設されたロールは、そのファイルにロールIDの記録がありません。重複した場合はサーバーの「ロール」で両方のIDと付与先を確認し、使い終えた方を整理してください。
+復元後は `/h` →「藩籍」と `/e` →「城下」で表示を確認します。Discord側のロールと保存時点の任官に差がある場合は、将軍が `/r` →「役職同期」で該当する藩士の表示を揃えます。スナップショット作成後にDiscord上で新設されたロールは、そのファイルにロールIDの記録がありません。重複した場合はサーバーの「ロール」で両方のIDと付与先を確認し、使い終えた方を整理してください。
 
 ## 起動や任免で迷ったとき
 
@@ -85,5 +85,5 @@ docker compose run --rm --no-deps -T bakufu python -m bakufu.backup restore < "$
 | --- | --- |
 | Botがオフライン | VPSで `docker compose ps` と `docker compose logs --tail 100 bakufu` を確認します。トークンを再発行した後は `.env` も更新し、`docker compose up -d --force-recreate` を実行します。 |
 | コマンドが候補に出ない | `.env` に「Discord幕府」のサーバーIDが入っているか、Guild Install で招待したか、対象チャンネルで参加者がアプリコマンドを使えるかを確認します。 |
-| 所属や任官は保存されたがロールが付かない | 「サーバー設定」→「ロール」でBotの「ロールの管理」と、Botの管理ロールがゲーム用ロールより上にあることを確認し、将軍が `/役職同期` を実行します。 |
+| 所属や任官は保存されたがロールが付かない | 「サーバー設定」→「ロール」でBotの「ロールの管理」と、Botの管理ロールがゲーム用ロールより上にあることを確認し、将軍が `/r` →「役職同期」で該当する藩士を選びます。 |
 | VPS再起動後も停止したまま | `systemctl is-enabled docker` と `docker compose ps -a` で状態を確認し、リポジトリのディレクトリで `docker compose up -d` を実行します。 |

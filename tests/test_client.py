@@ -33,12 +33,19 @@ class CastleStartupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.client.tree.get_commands(guild=discord.Object(id=self.guild_id+1)), [])
         commands = self.client.tree.get_commands(guild=self.guild)
         payload = [command.to_dict(self.client.tree) for command in commands]
-        count = sum(len(c["options"]) if c.get("options") and c["options"][0]["type"] == 1 else 1
-                    for c in payload)
-        self.assertEqual(count, 28)
-        self.assertTrue({"登城", "藩", "内政", "評定", "任命", "解任", "御触書"} <= {c["name"] for c in payload})
+        self.assertEqual({item["name"] for item in payload}, set("bhecrd"))
+        self.assertTrue(all(not item.get("options") for item in payload))
+        from bakufu.panel_catalog import SECTIONS
+        self.assertEqual(sum(len(actions) for _, actions in SECTIONS.values()), 27)
         self.assertFalse(self.client.intents.members)
         self.assertFalse(self.client.intents.message_content)
+
+    async def test_each_initial_opens_its_own_section(self):
+        interaction = object()
+        with patch("bakufu.client.panel.open_panel", new_callable=AsyncMock) as opened:
+            for key in "bhecrd":
+                await self.client.tree.get_command(key, guild=self.guild).callback(interaction)
+                opened.assert_awaited_with(self.client, interaction, section=key)
 
     async def test_upkeep_registers_and_recovers_then_keeps_commands(self):
         with patch.object(self.client, "get_guild", return_value=self.guild), \

@@ -5,7 +5,8 @@ import discord
 from discord import app_commands
 from discord.ext import tasks
 
-from . import clan_commands, council, council_commands, economy, economy_commands, role_commands, roles
+from . import council, economy, panel, roles
+from .panel_catalog import SECTIONS
 from .db import Database, GameError
 
 log = logging.getLogger(__name__)
@@ -50,18 +51,15 @@ class BakufuClient(discord.Client):
         intents = discord.Intents.none()
         intents.guilds = True
         super().__init__(intents=intents, allowed_mentions=discord.AllowedMentions.none(),
-                         activity=discord.Game(name="ディスコード城 ｜ /登城"))
+                         activity=discord.Game(name="ディスコード城 ｜ /b"))
         self.guild_id = guild_id
         self.db = db
         self.role_service = roles.RoleService(db, guild_id)
         self.tree = CastleTree(self, fallback_to_global=False)
-        clan_commands.register(self)
-        role_commands.register(self)
-        economy_commands.register(self)
-        council_commands.register(self)
-        self.tree.command(name="登城", description="初めての仕官、内政、評定、任官の案内を見る")(self.show_gate)
-        self.tree.copy_global_to(guild=discord.Object(id=guild_id))
-        self.tree.clear_commands(guild=None)
+        target = discord.Object(id=guild_id)
+        self.tree.add_command(self.panel_command("b", "ディスコード城の大手門"), guild=target)
+        for key, (title, _) in SECTIONS.items():
+            self.tree.add_command(self.panel_command(key, title), guild=target)
         self.commands_synced = False
         self._repair_owner = True
         self._reported_absence = False
@@ -87,7 +85,7 @@ class BakufuClient(discord.Client):
             await self.role_service.sync_member(member)
         except (GameError, discord.HTTPException):
             log.warning("所属ロールの反映待ち user=%s", member.id)
-            return "藩籍を保存しました。所属ロールは自動で再試行します。/役職同期 でも反映を確認できます。"
+            return "藩籍を保存しました。所属ロールは自動で再試行します。役職の「役職同期」でも反映を確認できます。"
         return None
 
     @tasks.loop(seconds=60)
@@ -123,13 +121,8 @@ class BakufuClient(discord.Client):
         self.upkeep.cancel()
         await super().close()
 
-    async def show_gate(self, interaction: discord.Interaction):
-        embed = discord.Embed(title="ディスコード城　大手門", color=0x315564)
-        embed.description = "初めての方は **/藩 一覧** で仕官先を探し、**/藩 所属** で藩士として登城しましょう。"
-        embed.add_field(name="仕官したら", value="**/内政 俸禄** で今日の俸禄を受け取り、**/内政 出仕** でお務めを選びます。", inline=False)
-        embed.add_field(name="藩を育てる", value="**/内政 藩勘定** で石高と藩庫を確認。**/内政 寄進** と **/内政 普請** で藩の用水路を整備します。", inline=False)
-        embed.add_field(name="城の評定に加わる", value="**/評定 一覧** で議案を読み、**/評定 投票** で意思を示せます。新しい議案は **/評定 提出** へ。", inline=False)
-        embed.add_field(name="役職と藩籍", value="**/役職一覧** で官職と現職者、**/藩 藩籍** で自分の役職、**/御触書 確認** で現在の税率を確認できます。", inline=False)
-        if interaction.user.id == interaction.guild.owner_id:
-            embed.add_field(name="将軍の御用", value="**/任命**・**/解任** で辞令を出し、**/評定 裁可** で議案を決裁します。城の施設は **/内政 城下** で確認できます。", inline=False)
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+    def panel_command(self, key, title):
+        async def open_section(interaction: discord.Interaction):
+            await panel.open_panel(self, interaction, section=key)
+
+        return app_commands.Command(name=key, description=f"{title}を操作パネルで開く", callback=open_section)

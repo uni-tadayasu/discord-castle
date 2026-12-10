@@ -45,7 +45,7 @@ jobs:
               assert token == "fixture" and configured_id == guild_id
               assert Path(path).parent.parent == Path(main.__file__).parent
               client = BakufuClient(open_castle(path, guild_id), guild_id)
-              assert client.tree.get_command("登城", guild=discord.Object(id=guild_id))
+              assert {cmd.name for cmd in client.tree.get_commands(guild=discord.Object(id=guild_id))} == set("bhecrd")
           PY
       - name: Publish the versioned download
         env:

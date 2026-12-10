@@ -188,7 +188,7 @@ def get_han(query: str) -> Han:
         if any(value in (name, name.removesuffix("藩").removesuffix("はん"))
                for name in _names(han)):
             return han
-    raise GameError("その藩は見つかりません。藩名の候補を選ぶか、/藩 一覧 で確認してください。")
+    raise GameError("その藩は見つかりません。藩を選び直すか、「藩一覧」で確認してください。")
 
 
 def enrollment(db: Database, user_id: int):
@@ -205,7 +205,7 @@ def enroll(db: Database, user_id: int, han_name: str, *, now: int | None = None)
     with db.transaction() as conn:
         row = conn.execute("SELECT han FROM players WHERE user_id = ?", (user_id,)).fetchone()
         if row:
-            raise GameError(f"すでに{row['han']}に所属しています。所属先を変えるには /藩 転藩 を使ってください。")
+            raise GameError(f"すでに{row['han']}に所属しています。所属先を変えるには「転藩」を選んでください。")
         conn.execute(
             "INSERT INTO players (user_id, han, joined_at) VALUES (?, ?, ?)",
             (user_id, han.name, joined_at),
@@ -222,7 +222,7 @@ def transfer(db: Database, user_id: int, han_name: str, *, now: int | None = Non
             "SELECT han, joined_at FROM players WHERE user_id = ?", (user_id,)
         ).fetchone()
         if not player:
-            raise GameError("まず /藩 所属 で最初の藩を選んでください。")
+            raise GameError("まず「所属」で最初の藩を選んでください。")
         if player["han"] == han.name:
             raise GameError(f"すでに{han.name}に所属しています。")
         allowed_at = player["joined_at"] + TRANSFER_INTERVAL

@@ -75,7 +75,7 @@ def _day_jst(at: int) -> int:
 def _membership(conn, user_id: int) -> str:
     row = conn.execute("SELECT han FROM players WHERE user_id = ?", (user_id,)).fetchone()
     if not row:
-        raise GameError("内政に参加するには、先に /藩 所属 で仕官する藩を選んでください。")
+        raise GameError("内政に参加するには、先に「藩」→「所属」で仕官する藩を選んでください。")
     return row["han"]
 
 
