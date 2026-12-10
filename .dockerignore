@@ -1,0 +1,7 @@
+*
+!Dockerfile
+!requirements.txt
+!bakufu/
+!bakufu/**
+bakufu/**/__pycache__/
+bakufu/**/*.pyc

@@ -1,0 +1,20 @@
+services:
+  - type: worker
+    name: bakufu-bot
+    runtime: python
+    region: singapore
+    numInstances: 1
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m bakufu
+    autoDeployTrigger: off
+    disk:
+      name: bakufu-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: DISCORD_GUILD_ID
+        sync: false
+      - key: BAKUFU_DB
+        value: /var/data/bakufu.sqlite3
