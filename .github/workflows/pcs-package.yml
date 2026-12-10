@@ -1,0 +1,62 @@
+name: PCS deployment ZIP
+on:
+  push:
+    branches: [main]
+    paths: [packaging/version.txt]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -v
+      - name: Package only the deployable bot
+        run: git archive --format=zip --output=bakufu-bot.zip HEAD main.py requirements.txt .env.example bakufu
+      - name: Verify the zipped entry point
+        run: |
+          unzip -q bakufu-bot.zip -d "$RUNNER_TEMP/bakufu"
+          cd "$RUNNER_TEMP/bakufu"
+          python - <<'PY'
+          import os
+          from unittest.mock import patch
+          import main
+          import discord
+          from bakufu.client import BakufuClient, open_castle
+          from bakufu.__main__ import load_settings
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          guild_id = 123456789012345678
+          Path(".env").write_text(f"DISCORD_TOKEN=fixture\nDISCORD_GUILD_ID={guild_id}\n")
+          with TemporaryDirectory() as other_directory:
+              os.chdir(other_directory)
+              with patch("main.main") as start:
+                  main.launch()
+                  start.assert_called_once()
+              token, configured_id, path = load_settings(os.environ)
+              assert token == "fixture" and configured_id == guild_id
+              assert Path(path).parent.parent == Path(main.__file__).parent
+              client = BakufuClient(open_castle(path, guild_id), guild_id)
+              assert client.tree.get_command("登城", guild=discord.Object(id=guild_id))
+          PY
+      - name: Publish the versioned download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat packaging/version.txt)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "v$version is already published"
+            exit 0
+          fi
+          gh release create "v$version" bakufu-bot.zip --target "$GITHUB_SHA" \
+            --title "bakufu bot $version" \
+            --notes 'PCSなどPythonホスト向けの配布ZIPです。展開後は main.py から起動します。設定例には秘密情報を含みません。'

@@ -4,11 +4,11 @@
 
 ## 城を開く
 
-1. Discord Developer Portal で **bakufu bot** を作り、「Discord幕府」に招待します。トークンを控え、DiscordでサーバーIDをコピーします。[Discordの設定・招待手順](docs/operations.md#1-discordに専用botを作る)
-2. 自分のPCを消しても動かすには、下記からRenderを開き、`DISCORD_TOKEN` と `DISCORD_GUILD_ID` を入力します。常時稼働ワーカー1台と永続ディスク1 GBを使う**有料構成**です。表示された料金を確認してデプロイします。VPSをお持ちの方はDocker Composeでも起動できます。[Renderで起動する](https://render.com/deploy?repo=https://github.com/uni-tadayasu/discord-castle) · [VPSで起動する](docs/operations.md#2-vpsで起動する)
+1. Discord Developer Portal で **bakufu bot** を選び、「Discord幕府」に招待します。Botトークンを用意し、DiscordでサーバーIDをコピーします。[Discordの設定・招待手順](docs/operations.md#1-discordに専用botを作る)
+2. **月額0円でPCを消しても稼働させる**には、PCSのDiscord bot無料プランでPythonを選び、配布ZIPを展開します。SMS認証とPCS公式Discordへの継続参加が条件です。BotトークンとサーバーIDはPCSの自分のサーバー内で設定します。[無料で起動する手順](docs/free-cloud.md) · [bakufu-bot.zip](https://github.com/uni-tadayasu/discord-castle/releases/latest/download/bakufu-bot.zip)
 3. 稼働先のログに「幕府の専用コマンドを登録しました」が出たら、Discord幕府で **`/登城`** を実行します。大手門の案内が開けば稼働確認は完了です。
 
-Botトークンは選んだ稼働先の環境変数に保存します。Discordの特権インテントはすべてオフで利用できます。必要なBot権限は「ロールの管理」「チャンネルを見る」「メッセージを送信」「埋め込みリンク」です。
+BotトークンはPCSの非公開設定ファイルか、稼働先の環境変数に保存します。Discordの特権インテントはすべてオフで利用できます。必要なBot権限は「ロールの管理」「チャンネルを見る」「メッセージを送信」「埋め込みリンク」です。
 
 ## 初めて仕官する方へ
 
