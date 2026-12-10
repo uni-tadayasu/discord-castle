@@ -5,7 +5,7 @@ import discord
 from discord import app_commands
 from discord.ext import tasks
 
-from . import council, economy, panel, roles
+from . import channels, council, economy, panel, roles
 from .panel_catalog import SECTIONS
 from .db import Database, GameError
 
@@ -43,6 +43,7 @@ def open_castle(path, guild_id):
     roles.install(db)
     economy.install(db)
     council.install(db)
+    channels.install(db)
     return db
 
 
@@ -55,6 +56,8 @@ class BakufuClient(discord.Client):
         self.guild_id = guild_id
         self.db = db
         self.role_service = roles.RoleService(db, guild_id)
+        self.channel_service = channels.ChannelService(db, guild_id)
+        self._channel_status = None
         self.tree = CastleTree(self, fallback_to_global=False)
         target = discord.Object(id=guild_id)
         self.tree.add_command(self.panel_command("b", "ディスコード城の大手門"), guild=target)
@@ -66,6 +69,7 @@ class BakufuClient(discord.Client):
 
     async def setup_hook(self):
         self.upkeep.start()
+        self.maintain_channels.start()
 
     async def on_ready(self):
         self._repair_owner = True
@@ -113,11 +117,33 @@ class BakufuClient(discord.Client):
         except Exception:
             log.exception("幕府の定期同期に失敗しました。次回再試行します。")
 
+    @tasks.loop(seconds=60)
+    async def maintain_channels(self):
+        guild = self.get_guild(self.guild_id)
+        if guild is None or guild.unavailable:
+            return
+        try:
+            created = await self.channel_service.reconcile(guild)
+        except (GameError, discord.HTTPException) as error:
+            message = str(error)
+            if self._channel_status != message:
+                log.warning("城内チャンネルの整備は再試行します。%s", message)
+            self._channel_status = message
+        except Exception:
+            log.exception("城内チャンネル整備でエラーが発生しました。")
+            self._channel_status = None
+        else:
+            if self._channel_status != "ready" or created:
+                log.info("城内チャンネルの整備完了（今回の新設 %d 件）", created)
+            self._channel_status = "ready"
+
+    @maintain_channels.before_loop
     @upkeep.before_loop
     async def wait_for_castle(self):
         await self.wait_until_ready()
 
     async def close(self):
+        self.maintain_channels.cancel()
         self.upkeep.cancel()
         await super().close()
 

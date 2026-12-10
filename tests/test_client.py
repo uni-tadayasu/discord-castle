@@ -59,6 +59,17 @@ class CastleStartupTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([item.kwargs["force"] for item in owner.await_args_list], [True, False])
         self.assertEqual(retry.await_count, 2)
 
+    async def test_channel_maintenance_recovers_after_permission_is_granted(self):
+        results = [GameError("チャンネルの管理が必要です。"), 8]
+        with patch.object(self.client, "get_guild", return_value=self.guild), \
+             patch.object(self.client.channel_service, "reconcile", AsyncMock(side_effect=results)) as sync:
+            with self.assertLogs("bakufu.client", level="WARNING"):
+                await self.client.maintain_channels()
+            with self.assertLogs("bakufu.client", level="INFO"):
+                await self.client.maintain_channels()
+        self.assertEqual(sync.await_count, 2)
+        self.assertEqual(self.client._channel_status, "ready")
+
     async def test_rejects_interactions_from_dms_other_guilds_and_bots(self):
         def request(guild_id, bot=False):
             return SimpleNamespace(guild_id=guild_id, guild=self.guild if guild_id else None,
