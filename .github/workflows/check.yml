@@ -20,5 +20,5 @@ jobs:
           from bakufu.client import BakufuClient, open_castle
           guild_id = 123456789012345678
           client = BakufuClient(open_castle(os.environ['BAKUFU_DB'], guild_id), guild_id)
-          assert client.tree.get_command('登城', guild=discord.Object(id=guild_id))
+          assert {cmd.name for cmd in client.tree.get_commands(guild=discord.Object(id=guild_id))} == set('bhecrd')
           "
