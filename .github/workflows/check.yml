@@ -13,3 +13,12 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s tests -v
       - run: docker build -t bakufu-bot-test .
+      - name: Open the castle on a fresh Docker volume
+        run: |
+          docker run --rm --mount type=volume,dst=/data bakufu-bot-test python -c "
+          import os, discord
+          from bakufu.client import BakufuClient, open_castle
+          guild_id = 123456789012345678
+          client = BakufuClient(open_castle(os.environ['BAKUFU_DB'], guild_id), guild_id)
+          assert client.tree.get_command('登城', guild=discord.Object(id=guild_id))
+          "
